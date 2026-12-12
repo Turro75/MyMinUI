@@ -1018,6 +1018,25 @@ static inline SND_Frame process_sinc_neon_aligned(int phase_idx) {
 	return out;
 }
 
+#if defined(USE_SDL2)
+static void pace_audio_queue(uint32_t device, uint32_t before, uint32_t incoming, double requested_ms, double bytes_per_ms) {
+	const double target = fmax(64.0, requested_ms + 16.0) * bytes_per_ms;
+	/* Only the SDL consumer can have removed samples during resampling. */
+	if ((double)before + incoming <= target) return;
+	const double ceiling = target + 48.0 * bytes_per_ms;
+	double pending = (double)SDL_GetQueuedAudioSize(device) + incoming;
+	for (int i = 0; pending > target && i < 11; ++i) {
+		if (SDL_GetAudioDeviceStatus(device) != SDL_AUDIO_PLAYING) return;
+		if (pending > ceiling) {
+			SDL_ClearQueuedAudio(device);
+			return;
+		}
+		SDL_Delay(2);
+		pending = (double)SDL_GetQueuedAudioSize(device) + incoming;
+	}
+}
+#endif
+
 size_t SND_batchSamples(const SND_Frame* frames, size_t frame_count) {
 	if (!frames || frame_count == 0) return 0;
 
@@ -1027,11 +1046,15 @@ size_t SND_batchSamples(const SND_Frame* frames, size_t frame_count) {
 	}
 
 #if defined (USE_SDL2)
+	/* SDL2 opens signed 16-bit stereo with no format changes allowed. */
+	if (!audioDeviceID || snd.sample_rate_out <= 0) return frame_count;
+	const double bytes_per_ms = snd.sample_rate_out * (double)sizeof(SND_Frame) / 1000.0;
 	uint32_t queued_bytes = SDL_GetQueuedAudioSize(audioDeviceID);
 #else
+	const double bytes_per_ms = 192.0;
 	uint32_t queued_bytes = 4608; 
 #endif
-	double current_latency_ms = (double)queued_bytes / 192.0;
+	double current_latency_ms = (double)queued_bytes / bytes_per_ms;
 
 	double core_target_fps = (snd.frame_rate > 5.0 && snd.frame_rate <= 125.0) ? snd.frame_rate : 60.0;
 	double target_latency_ms;
@@ -1092,7 +1115,10 @@ size_t SND_batchSamples(const SND_Frame* frames, size_t frame_count) {
 
 	if (scratch_idx > 0) {
 #if defined (USE_SDL2)
-		SDL_QueueAudio(audioDeviceID, scratch_conversion_buffer, scratch_idx * sizeof(SND_Frame));
+		uint32_t bytes = scratch_idx * sizeof(SND_Frame);
+		if (queue_pre_roll_complete)
+			pace_audio_queue(audioDeviceID, queued_bytes, bytes, target_latency_ms, bytes_per_ms);
+		SDL_QueueAudio(audioDeviceID, scratch_conversion_buffer, bytes);
 #endif
 	}
 
@@ -1101,7 +1127,7 @@ size_t SND_batchSamples(const SND_Frame* frames, size_t frame_count) {
 #else
 	uint32_t post_queued_bytes = 4608;
 #endif
-	double post_latency_ms = (double)post_queued_bytes / 192.0;
+	double post_latency_ms = (double)post_queued_bytes / bytes_per_ms;
 
 	if (queue_pre_roll_complete) {
 		sched_yield();
