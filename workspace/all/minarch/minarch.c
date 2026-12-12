@@ -111,7 +111,7 @@ static struct Core {
 
 	double fps;
 	double sample_rate;
-	double aspect_ratio;
+	_Atomic float aspect_ratio;
 	
 	void* handle;
 	void (*init)(void);
@@ -2295,7 +2295,15 @@ static void Input_init(const struct retro_input_descriptor *vars) {
 	input_initialized = 1;
 }
 
-int Core_updateAVInfo(struct retro_system_av_info ** av_infonew);
+static float core_aspect(const struct retro_game_geometry *geometry) {
+	if (isfinite(geometry->aspect_ratio) && geometry->aspect_ratio > 0)
+		return geometry->aspect_ratio;
+	if (geometry->base_width && geometry->base_height)
+		return (float)geometry->base_width / geometry->base_height;
+	return 0;
+}
+
+static int Core_updateAVInfo(const struct retro_system_av_info *info);
 struct retro_audio_buffer_status_callback audio_buffer_status; /* ptr alignment */
 
 static bool set_rumble_state(unsigned port, enum retro_rumble_effect effect, uint16_t strength) {
@@ -2459,10 +2467,14 @@ case RETRO_ENVIRONMENT_GET_INPUT_DEVICE_CAPABILITIES: {
 			*out = core.saves_dir; // save_dir;
 		break;
 	}
+	case RETRO_ENVIRONMENT_SET_GEOMETRY:
+		if (!data) return false;
+		core.aspect_ratio = core_aspect(data);
+		return true;
 	case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: { /* 32 */
 		struct retro_system_av_info *info = (struct retro_system_av_info *)data;
 		if (info) {
-			if (Core_updateAVInfo(&info)){
+			if (Core_updateAVInfo(info)){
 				LOG_info("[INFO] [minarch] SET_SYSTEM_AV_INFO Applied -> fps: %f | sample_rate: %f\n", core.fps, core.sample_rate);
 				/* Notifica immediatamente api.c */
 				SND_resetAudio(core.sample_rate, core.fps);
@@ -2949,16 +2961,18 @@ void video_refresh_callback_rotate(int rotation, void *data, unsigned width, uns
 //	gettimeofday(&now,NULL);
 	rotateIMG(data, renderer.src_surface->pixels, rotation, width, height, pitch);
 	//gettimeofday(&now1,NULL);	
-	if (renderer.true_w != width || renderer.true_h != height || renderer.true_p != pitch){
+	int rotated_width = (rotation & 1) ? height : width;
+	int rotated_height = (rotation & 1) ? width : height;
+	if (renderer.true_w != width || renderer.true_h != height || renderer.true_p != pitch ||
+		renderer.src_surface->w != rotated_width || renderer.src_surface->h != rotated_height) {
 		LOG_info("Game Rotation of %ddeg calls RESIZE %ix%i_%i\n", rotation*90, width, height, pitch);fflush(stdout);
 		renderer.resize = 1;
 		renderer.true_w = width;
 		renderer.true_h = height;
-		renderer.true_p = pitch;	
-		renderer.src_surface->w=width * ((3 - renderer.rotate) % 2) + height * (renderer.rotate % 2);
-		renderer.src_surface->h=width * (renderer.rotate % 2) + height * ((3-renderer.rotate) % 2);
-		renderer.src_surface->pitch=pitch;
-		if (rotation % 2) renderer.src_surface->pitch=renderer.src_surface->w*2;	
+		renderer.true_p = pitch;
+		renderer.src_surface->w = rotated_width;
+		renderer.src_surface->h = rotated_height;
+		renderer.src_surface->pitch = (rotation & 1) ? rotated_width * 2 : pitch;
 	} 	
 //	LOG_info("Game Rotation of %d %dx%d_%d - rotate %dusec - freesurface %dusec - createsurface %dusec - pixman %dusec\n", rotation*90, width, height, pitch, now1.tv_usec - now.tv_usec, now1.tv_usec - now.tv_usec ,now2.tv_usec - now1.tv_usec, now3.tv_usec - now2.tv_usec);fflush(stdout);
 }
@@ -3099,14 +3113,26 @@ SDL_Rect video_refresh_callback_resize_custom(int use_screen_rotation, int aspec
 }
 
 
-void video_refresh_callback_resize(void) {
+static SDL_Rect fit_display_aspect(double aspect, int w, int h) {
+	SDL_Rect rect = {0, 0, w, h};
+	if (aspect >= (double)w / h) {
+		rect.h = MAX(1, (int)(w / aspect + 0.5));
+		rect.y = (h - rect.h) / 2;
+	} else {
+		rect.w = MAX(1, (int)(h * aspect + 0.5));
+		rect.x = (w - rect.w) / 2;
+	}
+	return rect;
+}
+
+static void video_refresh_callback_resize(double aspect) {
 	LOG_info("RESIZE IN\n");fflush(stdout);
 	uint32_t now = MY_GetTicks();
 	LOG_info(" VideoResize IN %d %d %d ABS:%d\n", renderer.src_surface->w, renderer.src_surface->h, renderer.src_surface->pitch, now);fflush(stdout);
 	SDL_Rect targetarea = {0,0,GAME_WIDTH,GAME_HEIGHT};
 	switch(screen_scaling) {
 		case SCALE_ASPECT: { 
-							targetarea = video_refresh_callback_resize_custom(0,renderer.src_surface->w, renderer.src_surface->h);
+							targetarea = fit_display_aspect(aspect, GAME_WIDTH, GAME_HEIGHT);
 							resizemode = 'A';
 							break;
 							};
@@ -3166,6 +3192,19 @@ void video_refresh_callback_resize(void) {
 static uint32_t _now = 0;
 static uint32_t sec_start2 = 0;
 static uint32_t last_flip_time = 0;
+static void update_viewport(unsigned width, unsigned height) {
+	double aspect = core.aspect_ratio;
+	if (aspect <= 0) aspect = (double)width / height;
+	if (renderer.rotate & 1) aspect = 1.0 / aspect;
+	static double last_aspect;
+	if (!renderer.dst_p || renderer.resize || (screen_scaling == SCALE_ASPECT && aspect != last_aspect)) {
+		int old_w = renderer.dst_w, old_h = renderer.dst_h;
+		video_refresh_callback_resize(aspect);
+		if (renderer.dst_w < old_w || renderer.dst_h < old_h) GFX_clearAll();
+		last_aspect = aspect;
+	}
+}
+
 static void video_refresh_callback_main(const void *data, unsigned width, unsigned height, size_t pitch) {
 //	uint32_t now = MY_GetTicks();
  	if (!data) return;
@@ -3204,10 +3243,7 @@ static void video_refresh_callback_main(const void *data, unsigned width, unsign
 	//video_refresh_callback_rotate((renderer.rotate + PLAT_getScreenRotation()) & 3, renderer.src, width, height, pitch);
 	video_refresh_callback_rotate(renderer.rotate, (uint16_t*)data, width, height, pitch);
 //	gettimeofday(&now1,NULL);
-	if (renderer.dst_p==0 || renderer.resize ==1) {
-		video_refresh_callback_resize();
-		//GFX_clearAll();	
-	}
+	update_viewport(width, height);
 //	gettimeofday(&now2,NULL);
 //	screengame = PLAT_getScreenGame();
 	GFX_blitRenderer(&renderer);
@@ -3538,26 +3574,22 @@ void Core_open(const char* core_path, const char* tag_name) {
 
 }
 
-int Core_updateAVInfo(struct retro_system_av_info ** av_infonew) {
-	struct retro_system_av_info av_info = {};
-	if (av_infonew != NULL){
-		memcpy(&av_info, &av_infonew, sizeof(struct retro_system_av_info));
-	} else {
-		core.get_system_av_info(&av_info);
-	}	
-
-	double a = av_info.geometry.aspect_ratio;
-	if (a<=0) a = (double)av_info.geometry.base_width / av_info.geometry.base_height;
-
-	int changed = (core.fps != av_info.timing.fps || core.sample_rate != av_info.timing.sample_rate || core.aspect_ratio != a);
-
-	core.fps = av_info.timing.fps;
-	core.sample_rate = av_info.timing.sample_rate;
-	core.aspect_ratio = a;
-
-	if (changed) LOG_info("aspect_ratio: %f (%ix%i) fps: %f samplerate: %f\n", a, av_info.geometry.base_width,av_info.geometry.base_height, core.fps, core.sample_rate);
-
-	return changed;
+static int Core_updateAVInfo(const struct retro_system_av_info *info) {
+	struct retro_system_av_info queried = {};
+	if (!info) {
+		core.get_system_av_info(&queried);
+		info = &queried;
+	}
+	float aspect = core_aspect(&info->geometry);
+	int geometry_changed = core.aspect_ratio != aspect;
+	core.aspect_ratio = aspect;
+	int timing_changed = core.fps != info->timing.fps || core.sample_rate != info->timing.sample_rate;
+	core.fps = info->timing.fps;
+	core.sample_rate = info->timing.sample_rate;
+	if (geometry_changed || timing_changed)
+		LOG_info("aspect_ratio: %f (%ux%u) fps: %f samplerate: %f\n", aspect,
+				 info->geometry.base_width, info->geometry.base_height, core.fps, core.sample_rate);
+	return timing_changed;
 }
 
 
@@ -3633,8 +3665,7 @@ void Core_load(void) {
 	double frameperiod = 1000000.0/core.fps;
 	frame_period_usecs = (uint32_t)(frameperiod);
 	LOG_info("Expected fps: %f sample_rate: %f Frame_Period: %i\n", core.fps, core.sample_rate, frame_period_usecs);
-	double a = av_info.geometry.aspect_ratio;
-	if (a<=0) a = (double)av_info.geometry.base_width / av_info.geometry.base_height;
+	double a = core_aspect(&av_info.geometry);
 	core.aspect_ratio = a;
 	coreloaded = 1;
 	if (Founddiskcontrol==1) {
@@ -5808,9 +5839,6 @@ int main(int argc , char* argv[]) {
 
 	sec_start = MY_GetTicks();
 
-	if ((renderer.rotate % 2) == 1 ) {
-		core.aspect_ratio = 1.0 / core.aspect_ratio;
-	}
 	quit = !loadgamesuccess;
 	waiting_for_thread_stop = 0;
 	int currentmaincpu = sched_getcpu();
