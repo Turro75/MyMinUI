@@ -54,3 +54,31 @@ toolchains/miyoomini-toolchain/.build
 toolchains/rg35xx-toolchain/.build
 toolchains/my282-toolchain/.build
 
+toolchains/darkos-toolchain
+toolchains/rpi-toolchain
+toolchains/h700-toolchain/workspace
+toolchains/h700-toolchain/storage
+toolchains/h700-toolchain/.build
+workspace/h700/utilities
+workspace/r36s/log_r36splus.txt
+toolchains/h700-toolchain/support/h700_toolchain_glibc.tar.gz
+toolchains/my282-toolchain/support/my282_toolchain_glibc.tar.gz
+toolchains/r36s-toolchain/support/r36s_toolchain_aarch64.tar.gz
+workspace/h700/other/libs/libsamplerate.so.0
+workspace/h700/other/libs/libSDL2_image-2.0.so.0
+workspace/h700/other/libs/libSDL2-2.0.so.0
+workspace/m21/other/dtb_60fps/compose.sh
+workspace/m21/other/dtb_60fps/mtdblock0
+workspace/m21/other/dtb_60fps/mtdblock0_edited
+workspace/r36s/dreamcast.sh
+workspace/r36s/log_r40xx.txt
+workspace/r36s/log_rg351p.txt
+workspace/r36s/log_rg353p.txt
+workspace/r36s/log_rg353v_darkos.txt
+workspace/r36s/log_xf40h.txt
+workspace/r36s/r40xx_darkos.log
+workspace/r36s/log_v10.txt
+workspace/r36s/platform/inputdetect system.txt
+workspace/r36s/overclock/trest.dts
+workspace/rg35xx/other/libs/libSDL2-2.0.so.0
+.vscode/launch.json
