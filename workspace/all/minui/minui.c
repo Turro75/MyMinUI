@@ -1503,25 +1503,22 @@ static void closeDirectory(void) {
 }
 
 static void Entry_open(Entry* self) {
+	if (!self) return; // Protezione nel caso self sia NULL
 	recent_alias = self->name;  // yiiikes
 	if (self->type==ENTRY_ROM) {
 		char *last = NULL;
+		char last_path[512]; // must be declared here because it is used in openRom() below
 		if (prefixMatch(COLLECTIONS_PATH, top->path)) {
-			char* tmp;
-			char filename[256];
-			
-			tmp = strrchr(self->path, '/');
-			if (tmp) strcpy(filename, tmp+1);
-			
-			char last_path[256];
-			sprintf(last_path, "%s/%s", top->path, filename);
+			char* tmp = strrchr(self->path, '/');
+			const char* filename = tmp ? tmp + 1 : self->path; // Safe even without '/'	
+			snprintf(last_path, sizeof(last_path), "%s/%s", top->path, filename);
 			last = last_path;
 		}
 		// check if it is actually a folder with an m3u file inside, it could be a favorite.
-		char m3upath[256];
+		char m3upath[512];
 		char tmpname[256];
 		getDisplayNameParens(self->path,tmpname);
-		sprintf(m3upath, "%s/%s.m3u", self->path, tmpname);
+		snprintf(m3upath, sizeof(m3upath), "%s/%s.m3u", self->path, tmpname);
 		if (exists(m3upath)){		
 			openDirectory(self->path, 1);
 		} else {

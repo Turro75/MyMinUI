@@ -164,36 +164,39 @@ void getEmuPath(char* emu_name, char* pak_path) {
 
 //boxarts
 void getDisplayNameParens(const char* in_name, char* out_name) {
+	if (!in_name || !out_name) return;
+
 	char* tmp;
 	char work_name[256];
-	strcpy(work_name, in_name);
-	strcpy(out_name, in_name);
+	snprintf(work_name, sizeof(work_name), "%s", in_name);
 
 	if (suffixMatch("/" PLATFORM, work_name)) { // hide platform from Tools path...
 		tmp = strrchr(work_name, '/');
-		tmp[0] = '\0';
+		if (tmp) tmp[0] = '\0';
 	}
 
 	// extract just the filename if necessary
 	tmp = strrchr(work_name, '/');
-	if (tmp) strcpy(out_name, tmp+1);
+	const char* base_name = tmp ? tmp + 1 : work_name;
+	strcpy(out_name, base_name); // Sicuro perché base_name <= 255 char (assumendo out_name >= 256)
 
 	// remove extension(s), eg. .p8.png
-	while ((tmp = strrchr(out_name, '.'))!=NULL) {
+	while ((tmp = strrchr(out_name, '.')) != NULL) {
 		int len = strlen(tmp);
-		if (len>2 && len<=4) tmp[0] = '\0'; // 3 letter extension plus dot
+		if (len > 2 && len <= 4) tmp[0] = '\0'; // 2 or 3 letter extension plus dot
 		else break;
 	}
 
+	// make sure we haven't nuked the entire name (ripristina solo base_name, non tutto il path!)
+	if (out_name[0] == '\0') strcpy(out_name, base_name);
 
-	// make sure we haven't nuked the entire name
-	if (out_name[0]=='\0') strcpy(out_name, work_name);
-
-	// remove trailing whitespace
-	tmp = out_name + strlen(out_name) - 1;
-    while(tmp>out_name && isspace((unsigned char)*tmp)) tmp--;
-    tmp[1] = '\0';
+	// remove trailing whitespace in modo sicuro
+	size_t out_len = strlen(out_name);
+	while (out_len > 0 && isspace((unsigned char)out_name[out_len - 1])) {
+		out_name[--out_len] = '\0';
+	}
 }
+
 
 //get the name of the parent directory with parentesys
 void getParentFolderName(const char* in_name, char* out_name) { // NOTE: both char arrays need to be MAX_PATH length!

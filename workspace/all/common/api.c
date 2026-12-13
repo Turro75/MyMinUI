@@ -548,11 +548,9 @@ void GFX_blitRect(int asset, SDL_Surface* dst, SDL_Rect* dst_rect) {
 void GFX_blitBattery(SDL_Surface* dst, SDL_Rect* dst_rect) {
 	// LOG_info("dst: %p\n", dst);
 	
-	if (!dst_rect) dst_rect = &(SDL_Rect){0,0,0,0};
-	
 	SDL_Rect rect = asset_rects[ASSET_BATTERY];
-	int x = dst_rect->x;
-	int y = dst_rect->y;
+	int x = dst_rect ? dst_rect->x : 0;
+	int y = dst_rect ? dst_rect->y : 0;
 	x += (SCALE1(PILL_SIZE) - (rect.w + FIXED_SCALE)) / 2;
 	y += (SCALE1(PILL_SIZE) - rect.h) / 2;
 	
@@ -631,9 +629,12 @@ void GFX_blitButton(char* hint, char*button, SDL_Surface* dst, SDL_Rect* dst_rec
 	SDL_FreeSurface(text);
 }
 void GFX_blitMessage(TTF_Font* font, char* msg, SDL_Surface* dst, SDL_Rect* dst_rect) {
-	if (!dst_rect) dst_rect = &(SDL_Rect){0,0,dst->w,dst->h};
 	
 	// LOG_info("GFX_blitMessage: %p (%ix%i)", dst, dst_rect->w,dst_rect->h);
+	int x = dst_rect ? dst_rect->x : 0;
+	int y = dst_rect ? dst_rect->y : 0;
+	int w = dst_rect ? dst_rect->w : dst->w;
+	int h = dst_rect ? dst_rect->h : dst->h;
 	
 	SDL_Surface* text;
 #define TEXT_BOX_MAX_ROWS 16
@@ -649,8 +650,8 @@ void GFX_blitMessage(TTF_Font* font, char* msg, SDL_Surface* dst, SDL_Rect* dst_
 	}
 	
 	int rendered_height = SCALE1(LINE_HEIGHT) * row_count;
-	int y = dst_rect->y;
-	y += (dst_rect->h - rendered_height) / 2;
+	
+	y += (h - rendered_height) / 2;
 	
 	char line[256];
 	for (int i=0; i<row_count; i++) {
@@ -668,8 +669,7 @@ void GFX_blitMessage(TTF_Font* font, char* msg, SDL_Surface* dst, SDL_Rect* dst_
 		
 		if (len) {
 			text = TTF_RenderUTF8_Blended(font, line, COLOR_WHITE);
-			int x = dst_rect->x;
-			x += (dst_rect->w - text->w) / 2;
+			x += (w - text->w) / 2;
 			SDL_BlitSurface(text, NULL, dst, &(SDL_Rect){x,y});
 			SDL_FreeSurface(text);
 		}
@@ -861,8 +861,11 @@ void GFX_sizeText(TTF_Font* font, char* str, int leading, int* w, int* h) {
 	*w = mw;
 }
 void GFX_blitText(TTF_Font* font, char* str, int leading, SDL_Color color, SDL_Surface* dst, SDL_Rect* dst_rect) {
-	if (dst_rect==NULL) dst_rect = &(SDL_Rect){0,0,dst->w,dst->h};
 	
+	int x = dst_rect ? dst_rect->x : 0;
+	int y = dst_rect ? dst_rect->y : 0;
+	int w = dst_rect ? dst_rect->w : dst->w;
+	//int h = dst_rect ? dst_rect->h : dst->h;
 	char* lines[MAX_TEXT_LINES];
 	int count = 0;
 
@@ -872,8 +875,6 @@ void GFX_blitText(TTF_Font* font, char* str, int leading, SDL_Color color, SDL_S
 		if (count+1>MAX_TEXT_LINES) break; // TODO: bail?
 		lines[count++] = tmp+1;
 	}
-	int x = dst_rect->x;
-	int y = dst_rect->y;
 	
 	SDL_Surface* text;
 	char line[256];
@@ -891,7 +892,7 @@ void GFX_blitText(TTF_Font* font, char* str, int leading, SDL_Color color, SDL_S
 		
 		if (len) {
 			text = TTF_RenderUTF8_Blended(font, line, color);
-			SDL_BlitSurface(text, NULL, dst, &(SDL_Rect){x+((dst_rect->w-text->w)/2),y+(i*leading)});
+			SDL_BlitSurface(text, NULL, dst, &(SDL_Rect){x+((w-text->w)/2),y+(i*leading)});
 			SDL_FreeSurface(text);
 		}
 	}
