@@ -669,8 +669,8 @@ void GFX_blitMessage(TTF_Font* font, char* msg, SDL_Surface* dst, SDL_Rect* dst_
 		
 		if (len) {
 			text = TTF_RenderUTF8_Blended(font, line, COLOR_WHITE);
-			x += (w - text->w) / 2;
-			SDL_BlitSurface(text, NULL, dst, &(SDL_Rect){x,y});
+			int line_x = x + (w - text->w) / 2;
+			SDL_BlitSurface(text, NULL, dst, &(SDL_Rect){line_x,y});
 			SDL_FreeSurface(text);
 		}
 		y += SCALE1(LINE_HEIGHT);
