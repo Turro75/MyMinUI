@@ -340,12 +340,12 @@ void PLAT_pollInput(void) {
 					
 					btn = BTN_NONE; // already handled, force continue
 				}
-    			else if (code==RAW_LSX) { pad.laxis.x =  map(value ,0,4096,0x7fff,-0x7fff);
+    			else if (code==RAW_LSX) { pad.laxis.x =  map(value ,-4096,4096,-0x7fff,0x7fff);
 					if (pad.map_leftstick_to_dpad)	PAD_setAnalog(BTN_ID_DPAD_LEFT, BTN_ID_DPAD_RIGHT, pad.laxis.x, tick+PAD_REPEAT_DELAY); } 
-				else if (code==RAW_LSY) { pad.laxis.y =  map(value ,0,4096,0x7fff,-0x7fff);
+				else if (code==RAW_LSY) { pad.laxis.y =  map(value ,-4096,4096,-0x7fff,0x7fff);
 					if (pad.map_leftstick_to_dpad)	PAD_setAnalog(BTN_ID_DPAD_UP,   BTN_ID_DPAD_DOWN,  pad.laxis.y, tick+PAD_REPEAT_DELAY); }
-				else if (code==RAW_RSX) pad.raxis.x =  map(value ,0,4096,-0x7fff,0x7fff);
-				else if (code==RAW_RSY) pad.raxis.y =  map(value ,0,4096,0x7fff,-0x7fff);
+				else if (code==RAW_RSX) pad.raxis.x =  map(value ,-4096,4096,-0x7fff,0x7fff);
+				else if (code==RAW_RSY) pad.raxis.y =  map(value ,-4096,4096,-0x7fff,0x7fff);
 			}
 	
 			if (btn==BTN_NONE) continue;
