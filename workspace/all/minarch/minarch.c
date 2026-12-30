@@ -2632,7 +2632,8 @@ case RETRO_ENVIRONMENT_GET_INPUT_DEVICE_CAPABILITIES: {
 	// };
 	
 	default:
-		LOG_debug("Unsupported environment cmd: %u\n", cmd);fflush(stdout);
+	//commented as it was spamming the log with unsupported environment commands affecting performance in case of sdcard slowdowns
+	//	LOG_debug("Unsupported environment cmd: %u\n", cmd);fflush(stdout);
 		return false;
 	}
 	return true;
