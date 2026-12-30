@@ -2490,6 +2490,13 @@ case RETRO_ENVIRONMENT_GET_INPUT_DEVICE_CAPABILITIES: {
 		break;
 	}
 	// RETRO_ENVIRONMENT_SET_MEMORY_MAPS (36 | RETRO_ENVIRONMENT_EXPERIMENTAL)
+
+	case RETRO_ENVIRONMENT_SET_GEOMETRY:	{ /* 37 */
+		if (!data) return false;
+		LOG_info("SET_GEOMETRY: Requested aspect_ratio = %f\n", data ? ((struct retro_game_geometry*)data)->aspect_ratio : 0.0f);
+		return true;
+		break;
+	}
 	// RETRO_ENVIRONMENT_GET_LANGUAGE 39
 	case RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER: { /* (40 | RETRO_ENVIRONMENT_EXPERIMENTAL) */
 		// puts("RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER");
