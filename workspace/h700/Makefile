@@ -18,7 +18,7 @@ all: readmes
 	cd show && make
 	cd overclock && make
 	cd audioserver && make
-	cd $(REQUIRES_SDL2) && CFLAGS="-O2 -march=armv8-a+crc -mtune=cortex-a53 -mcpu=cortex-a53 -ffast-math -ftree-vectorize" \
+	cd $(REQUIRES_SDL2) && CFLAGS="-O2 $(MYARCH) -ffast-math -ftree-vectorize" \
 		./configure CC=${CROSS_COMPILE}gcc --host=arm-buildroot-linux-gnueabihf \
 		  --enable-arm-neon \
 		  --enable-oss \
